@@ -75,7 +75,7 @@ namespace SabreTools.Hashing
 
         #endregion
 
-        #region Read Litte-Endian
+        #region Read Little-Endian
 
         /// <summary>
         /// Convert a byte array at an offset to a UInt32
