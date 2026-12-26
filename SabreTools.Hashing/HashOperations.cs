@@ -150,35 +150,5 @@ namespace SabreTools.Hashing
             => (x << r) | (x >> (64 - r));
 
         #endregion
-
-        #region Swap
-
-        /// <summary>
-        /// A 32-bit byteswap.
-        /// </summary>
-        public static uint Swap32(uint x)
-        {
-            return ((x << 24) & 0xff000000)
-                 | ((x << 8) & 0x00ff0000)
-                 | ((x >> 8) & 0x0000ff00)
-                 | ((x >> 24) & 0x000000ff);
-        }
-
-        /// <summary>
-        /// A 64-bit byteswap.
-        /// </summary>
-        public static ulong Swap64(ulong x)
-        {
-            return ((x << 56) & 0xff00000000000000)
-                 | ((x << 40) & 0x00ff000000000000)
-                 | ((x << 24) & 0x0000ff0000000000)
-                 | ((x << 8) & 0x000000ff00000000)
-                 | ((x >> 8) & 0x00000000ff000000)
-                 | ((x >> 24) & 0x0000000000ff0000)
-                 | ((x >> 40) & 0x000000000000ff00)
-                 | ((x >> 56) & 0x00000000000000ff);
-        }
-
-        #endregion
     }
 }
