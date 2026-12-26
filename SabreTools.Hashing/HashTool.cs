@@ -33,9 +33,9 @@ namespace SabreTools.Hashing
                 return false;
 
             // Assign the file hashes and return
-            crc32 = fileHashes[HashType.CRC32];
-            md5 = fileHashes[HashType.MD5];
-            sha1 = fileHashes[HashType.SHA1];
+            _ = fileHashes.TryGetValue(HashType.CRC32, out crc32);
+            _ = fileHashes.TryGetValue(HashType.MD5, out md5);
+            _ = fileHashes.TryGetValue(HashType.SHA1, out sha1);
             return true;
         }
 
@@ -59,9 +59,9 @@ namespace SabreTools.Hashing
                 return false;
 
             // Assign the file hashes and return
-            crc32 = fileHashes[HashType.CRC32];
-            md5 = fileHashes[HashType.MD5];
-            sha1 = fileHashes[HashType.SHA1];
+            _ = fileHashes.TryGetValue(HashType.CRC32, out crc32);
+            _ = fileHashes.TryGetValue(HashType.MD5, out md5);
+            _ = fileHashes.TryGetValue(HashType.SHA1, out sha1);
             return true;
         }
 
@@ -85,9 +85,9 @@ namespace SabreTools.Hashing
                 return false;
 
             // Assign the file hashes and return
-            crc32 = fileHashes[HashType.CRC32];
-            md5 = fileHashes[HashType.MD5];
-            sha1 = fileHashes[HashType.SHA1];
+            _ = fileHashes.TryGetValue(HashType.CRC32, out crc32);
+            _ = fileHashes.TryGetValue(HashType.MD5, out md5);
+            _ = fileHashes.TryGetValue(HashType.SHA1, out sha1);
             return true;
         }
 
@@ -179,7 +179,11 @@ namespace SabreTools.Hashing
         public static string? GetFileHashAndSize(string filename, HashType hashType, out long size)
         {
             var hashes = GetFileHashesAndSize(filename, [hashType], out size);
-            return hashes?[hashType];
+            if (hashes is null)
+                return null;
+
+            _ = hashes.TryGetValue(hashType, out string? hash);
+            return hash;
         }
 
         /// <summary>
@@ -192,7 +196,11 @@ namespace SabreTools.Hashing
         public static byte[]? GetFileHashArrayAndSize(string filename, HashType hashType, out long size)
         {
             var hashes = GetFileHashArraysAndSize(filename, [hashType], out size);
-            return hashes?[hashType];
+            if (hashes is null)
+                return null;
+
+            _ = hashes.TryGetValue(hashType, out byte[]? hash);
+            return hash;
         }
 
         /// <summary>
@@ -212,7 +220,7 @@ namespace SabreTools.Hashing
             }
 
             // Open the input file
-            var input = File.OpenRead(filename);
+            using var input = File.OpenRead(filename);
 
             // Return the hashes from the stream
             return GetStreamHashesAndSize(input, hashTypes, out size);
@@ -235,7 +243,7 @@ namespace SabreTools.Hashing
             }
 
             // Open the input file
-            var input = File.OpenRead(filename);
+            using var input = File.OpenRead(filename);
 
             // Return the hashes from the stream
             return GetStreamHashArraysAndSize(input, hashTypes, out size);
@@ -329,7 +337,11 @@ namespace SabreTools.Hashing
         public static string? GetByteArrayHashAndSize(byte[] input, HashType hashType, out long size)
         {
             var hashes = GetStreamHashesAndSize(new MemoryStream(input), [hashType], out size);
-            return hashes?[hashType];
+            if (hashes is null)
+                return null;
+
+            _ = hashes.TryGetValue(hashType, out string? hash);
+            return hash;
         }
 
         /// <summary>
@@ -342,7 +354,11 @@ namespace SabreTools.Hashing
         public static byte[]? GetByteArrayHashArrayAndSize(byte[] input, HashType hashType, out long size)
         {
             var hashes = GetStreamHashArraysAndSize(new MemoryStream(input), [hashType], out size);
-            return hashes?[hashType];
+            if (hashes is null)
+                return null;
+
+            _ = hashes.TryGetValue(hashType, out byte[]? hash);
+            return hash;
         }
 
         /// <summary>
@@ -490,7 +506,11 @@ namespace SabreTools.Hashing
         public static string? GetStreamHashAndSize(Stream input, HashType hashType, bool leaveOpen, out long size)
         {
             var hashes = GetStreamHashesAndSize(input, [hashType], leaveOpen, out size);
-            return hashes?[hashType];
+            if (hashes is null)
+                return null;
+
+            _ = hashes.TryGetValue(hashType, out string? hash);
+            return hash;
         }
 
         /// <summary>
@@ -514,7 +534,11 @@ namespace SabreTools.Hashing
         public static byte[]? GetStreamHashArrayAndSize(Stream input, HashType hashType, bool leaveOpen, out long size)
         {
             var hashes = GetStreamHashArraysAndSize(input, [hashType], leaveOpen, out size);
-            return hashes?[hashType];
+            if (hashes is null)
+                return null;
+
+            _ = hashes.TryGetValue(hashType, out byte[]? hash);
+            return hash;
         }
 
         /// <summary>
@@ -540,21 +564,17 @@ namespace SabreTools.Hashing
             // Create the output dictionary
             var hashDict = new Dictionary<HashType, string?>();
 
-            try
+            // Shortcut if we have a 0-byte input
+            if (input.Length == 0)
             {
-                // Shortcut if we have a 0-byte input
-                if (input.Length == 0)
+                foreach (var hashType in hashTypes)
                 {
-                    foreach (var hashType in hashTypes)
-                    {
-                        hashDict[hashType] = hashType.ZeroString;
-                    }
-
-                    size = 0;
-                    return hashDict;
+                    hashDict[hashType] = hashType.ZeroString;
                 }
+
+                size = 0;
+                return hashDict;
             }
-            catch { }
 
             // Run the hashing
             var hashers = GetStreamHashesInternal(input, hashTypes, leaveOpen, out size);
@@ -599,21 +619,17 @@ namespace SabreTools.Hashing
             // Create the output dictionary
             var hashDict = new Dictionary<HashType, byte[]?>();
 
-            try
+            // Shortcut if we have a 0-byte input
+            if (input.Length == 0)
             {
-                // Shortcut if we have a 0-byte input
-                if (input.Length == 0)
+                foreach (var hashType in hashTypes)
                 {
-                    foreach (var hashType in hashTypes)
-                    {
-                        hashDict[hashType] = hashType.ZeroBytes;
-                    }
-
-                    size = 0;
-                    return hashDict;
+                    hashDict[hashType] = hashType.ZeroBytes;
                 }
+
+                size = 0;
+                return hashDict;
             }
-            catch { }
 
             // Run the hashing
             var hashers = GetStreamHashesInternal(input, hashTypes, leaveOpen, out size);
