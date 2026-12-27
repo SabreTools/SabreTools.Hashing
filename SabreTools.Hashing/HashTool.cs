@@ -564,17 +564,21 @@ namespace SabreTools.Hashing
             // Create the output dictionary
             var hashDict = new Dictionary<HashType, string?>();
 
-            // Shortcut if we have a 0-byte input
-            if (input.Length == 0)
+            // Shortcut if we have a 0-byte input, if possible
+            try
             {
-                foreach (var hashType in hashTypes)
+                if (input.Length == 0)
                 {
-                    hashDict[hashType] = hashType.ZeroString;
-                }
+                    foreach (var hashType in hashTypes)
+                    {
+                        hashDict[hashType] = hashType.ZeroString;
+                    }
 
-                size = 0;
-                return hashDict;
+                    size = 0;
+                    return hashDict;
+                }
             }
+            catch { }
 
             // Run the hashing
             var hashers = GetStreamHashesInternal(input, hashTypes, leaveOpen, out size);
@@ -619,17 +623,21 @@ namespace SabreTools.Hashing
             // Create the output dictionary
             var hashDict = new Dictionary<HashType, byte[]?>();
 
-            // Shortcut if we have a 0-byte input
-            if (input.Length == 0)
+            // Shortcut if we have a 0-byte input, if possible
+            try
             {
-                foreach (var hashType in hashTypes)
+                if (input.Length == 0)
                 {
-                    hashDict[hashType] = hashType.ZeroBytes;
-                }
+                    foreach (var hashType in hashTypes)
+                    {
+                        hashDict[hashType] = hashType.ZeroBytes;
+                    }
 
-                size = 0;
-                return hashDict;
+                    size = 0;
+                    return hashDict;
+                }
             }
+            catch { }
 
             // Run the hashing
             var hashers = GetStreamHashesInternal(input, hashTypes, leaveOpen, out size);
