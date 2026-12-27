@@ -32,6 +32,7 @@ namespace SabreTools.Hashing.Checksum
         /// <summary>
         /// Mapping table
         /// </summary>
+        /// <remarks>The first row is left empty because this is provided by <see cref="CrcDefinition.StandardTable"/></remarks>
 #if NET7_0_OR_GREATER
         private readonly UInt128[,] _table;
 #else
