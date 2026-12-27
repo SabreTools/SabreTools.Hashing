@@ -70,55 +70,7 @@ namespace SabreTools.Hashing.Checksum
             // If the standard table is not already defined
             // TODO: Make it so this path is not needed at all OR is only used for precompile generation
             if (_definition.StandardTable.Length == 0)
-            {
-                // Ensure the standard table is the correct size
-#if NET7_0_OR_GREATER
-                var standardTable = new UInt128[tableLength];
-#else
-                var standardTable = new ulong[tableLength];
-#endif
-
-                for (uint i = 0; i < tableLength; i++)
-                {
-                    // Get the starting value for this index
-#if NET7_0_OR_GREATER
-                    UInt128 point = i;
-#else
-                    ulong point = i;
-#endif
-                    if (!Bitwise && def.ReflectIn)
-                        point = ReverseBits(point, BitsPerStep);
-
-                    // Shift to account for storage
-                    point <<= _definition.Width - BitsPerStep;
-
-                    // Accumulate the value
-                    for (int j = 0; j < BitsPerStep; j++)
-                    {
-                        if ((point & BitMask) > 0UL)
-                            point = (point << 1) ^ def.Poly;
-                        else
-                            point <<= 1;
-                    }
-
-                    // Reflect if necessary
-                    if (def.ReflectIn)
-                        point = ReverseBits(point, def.Width);
-
-                    // Shift back to account for storage
-#if NET7_0_OR_GREATER
-                    point &= UInt128.MaxValue >> (128 - def.Width);
-#else
-                    point &= ulong.MaxValue >> (64 - def.Width);
-#endif
-
-                    // Assign to the table
-                    standardTable[i] = point;
-                }
-
-                // Assign the standard table to the definition
-                _definition.StandardTable = standardTable;
-            }
+                _definition.StandardTable = GenerateStandardTable(def, tableLength);
 
             // Skip building the optimized table for bitwise processing
             if (Bitwise)
@@ -141,6 +93,63 @@ namespace SabreTools.Hashing.Checksum
                         _table[i, j] = (last << BitsPerStep) ^ _definition.StandardTable[(byte)(last >> BitShift)];
                 }
             }
+        }
+
+        /// <summary>
+        /// Generate a standard CRC table
+        /// </summary>
+#if NET7_0_OR_GREATER
+        private UInt128[] GenerateStandardTable(CrcDefinition def, int tableLength)
+#else
+        private ulong[] GenerateStandardTable(CrcDefinition def, int tableLength)
+#endif
+        {
+            // Ensure the standard table is the correct size
+#if NET7_0_OR_GREATER
+            var standardTable = new UInt128[tableLength];
+#else
+            var standardTable = new ulong[tableLength];
+#endif
+
+            for (uint i = 0; i < tableLength; i++)
+            {
+                // Get the starting value for this index
+#if NET7_0_OR_GREATER
+                UInt128 point = i;
+#else
+                ulong point = i;
+#endif
+                if (!Bitwise && def.ReflectIn)
+                    point = ReverseBits(point, BitsPerStep);
+
+                // Shift to account for storage
+                point <<= _definition.Width - BitsPerStep;
+
+                // Accumulate the value
+                for (int j = 0; j < BitsPerStep; j++)
+                {
+                    if ((point & BitMask) > 0UL)
+                        point = (point << 1) ^ def.Poly;
+                    else
+                        point <<= 1;
+                }
+
+                // Reflect if necessary
+                if (def.ReflectIn)
+                    point = ReverseBits(point, def.Width);
+
+                // Shift back to account for storage
+#if NET7_0_OR_GREATER
+                point &= UInt128.MaxValue >> (128 - def.Width);
+#else
+                point &= ulong.MaxValue >> (64 - def.Width);
+#endif
+
+                // Assign to the table
+                standardTable[i] = point;
+            }
+
+            return standardTable;
         }
 
         /// <summary>
