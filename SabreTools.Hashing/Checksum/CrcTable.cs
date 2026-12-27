@@ -46,7 +46,11 @@ namespace SabreTools.Hashing.Checksum
         /// <summary>
         /// Number of slices in the optimized table
         /// </summary>
+#if NET7_0_OR_GREATER
+        private const int SliceCount = 16;
+#else
         private const int SliceCount = 8;
+#endif
 
         public CrcTable(CrcDefinition def)
         {
@@ -209,7 +213,11 @@ namespace SabreTools.Hashing.Checksum
             // All reflection-in implementations share an optimized path
             if (_definition.Width < 64 && _definition.ReflectIn)
             {
+#if NET7_0_OR_GREATER
+                TransformBlockFast16Reflect(ref hash, data, offset, length);
+#else
                 TransformBlockFast8Reflect(ref hash, data, offset, length);
+#endif
                 return true;
             }
             else if (_definition.Width >= 64 && _definition.ReflectIn)
@@ -221,7 +229,11 @@ namespace SabreTools.Hashing.Checksum
             // CRC-32 with no reflection-in has can be optimized
             if (_definition.Width == 32 && !_definition.ReflectIn)
             {
+#if NET7_0_OR_GREATER
+                TransformBlockFast16NoReflect(ref hash, data, offset, length);
+#else
                 TransformBlockFast8NoReflect(ref hash, data, offset, length);
+#endif
                 return true;
             }
 
@@ -287,22 +299,84 @@ namespace SabreTools.Hashing.Checksum
             hash = local;
         }
 
+#if NET7_0_OR_GREATER
+        /// <summary>
+        /// Optimized transformation for CRC with reflection
+        /// </summary>
+        /// <remarks>Reads 16 bytes at a time</remarks>
+        private void TransformBlockFast16Reflect(ref UInt128 hash, byte[] data, int offset, int length)
+        {
+            // Process on a copy of the hash
+            UInt128 local = hash;
+
+            // Process aligned data
+            if (length > 16)
+            {
+                long end = offset + (length & ~(uint)15);
+                length &= 15;
+
+                while (offset < end)
+                {
+                    UInt128 byte0 = local ^ (uint)(
+                          data[offset + 0]
+                        + (data[offset + 1] << 8)
+                        + (data[offset + 2] << 16)
+                        + (data[offset + 3] << 24));
+                    UInt128 byte1 = (uint)(
+                          data[offset + 4]
+                        + (data[offset + 5] << 8)
+                        + (data[offset + 6] << 16)
+                        + (data[offset + 7] << 24));
+                    UInt128 byte2 = (uint)(
+                          data[offset + 8]
+                        + (data[offset + 9] << 8)
+                        + (data[offset + 10] << 16)
+                        + (data[offset + 11] << 24));
+                    UInt128 byte3 = (uint)(
+                          data[offset + 12]
+                        + (data[offset + 13] << 8)
+                        + (data[offset + 14] << 16)
+                        + (data[offset + 15] << 24));
+                    offset += 16;
+
+                    local = _table[15, (byte)byte0]
+                          ^ _table[14, (byte)(byte0 >> 8)]
+                          ^ _table[13, (byte)(byte0 >> 16)]
+                          ^ _table[12, (byte)(byte0 >> 24)]
+                          ^ _table[11, (byte)byte1]
+                          ^ _table[10, (byte)(byte1 >> 8)]
+                          ^ _table[9, (byte)(byte1 >> 16)]
+                          ^ _table[8, (byte)(byte1 >> 24)]
+                          ^ _table[7, (byte)byte2]
+                          ^ _table[6, (byte)(byte2 >> 8)]
+                          ^ _table[5, (byte)(byte2 >> 16)]
+                          ^ _table[4, (byte)(byte2 >> 24)]
+                          ^ _table[3, (byte)byte3]
+                          ^ _table[2, (byte)(byte3 >> 8)]
+                          ^ _table[1, (byte)(byte3 >> 16)]
+                          ^ _table[0, (byte)(byte3 >> 24)]
+                          ^ (local >> 64);
+                }
+            }
+
+            // Process unaligned data
+            while (length-- != 0)
+            {
+                PerformChecksumStep(ref local, data, offset++);
+            }
+
+            // Assign the new hash value
+            hash = local;
+        }
+#else
         /// <summary>
         /// Optimized transformation for CRC with reflection
         /// </summary>
         /// <remarks>Reads 8 bytes at a time</remarks>
-#if NET7_0_OR_GREATER
-        private void TransformBlockFast8Reflect(ref UInt128 hash, byte[] data, int offset, int length)
-#else
         private void TransformBlockFast8Reflect(ref ulong hash, byte[] data, int offset, int length)
-#endif
         {
             // Process on a copy of the hash
-#if NET7_0_OR_GREATER
-            UInt128 local = hash;
-#else
             ulong local = hash;
-#endif
 
             // Process aligned data
             if (length > 8)
@@ -312,18 +386,6 @@ namespace SabreTools.Hashing.Checksum
 
                 while (offset < end)
                 {
-#if NET7_0_OR_GREATER
-                    UInt128 low = local ^ (uint)(
-                          data[offset + 0]
-                        + (data[offset + 1] << 8)
-                        + (data[offset + 2] << 16)
-                        + (data[offset + 3] << 24));
-                    UInt128 high = (uint)(
-                          data[offset + 4]
-                        + (data[offset + 5] << 8)
-                        + (data[offset + 6] << 16)
-                        + (data[offset + 7] << 24));
-#else
                     ulong low = local ^ (uint)(
                           data[offset + 0]
                         + (data[offset + 1] << 8)
@@ -334,7 +396,6 @@ namespace SabreTools.Hashing.Checksum
                         + (data[offset + 5] << 8)
                         + (data[offset + 6] << 16)
                         + (data[offset + 7] << 24));
-#endif
                     offset += 8;
 
                     local = _table[7, (byte)low]
@@ -358,23 +419,86 @@ namespace SabreTools.Hashing.Checksum
             // Assign the new hash value
             hash = local;
         }
+#endif
 
+#if NET7_0_OR_GREATER
+        /// <summary>
+        /// Optimized transformation for 32-bit CRC with no reflection
+        /// </summary>
+        /// <remarks>Reads 16 bytes at a time</remarks>
+        private void TransformBlockFast16NoReflect(ref UInt128 hash, byte[] data, int offset, int length)
+        {
+            // Process on a copy of the hash
+            UInt128 local = hash;
+
+            // Process aligned data
+            if (length > 16)
+            {
+                long end = offset + (length & ~(uint)15);
+                length &= 15;
+
+                while (offset < end)
+                {
+                    UInt128 byte0 = local ^ (uint)(
+                          data[offset + 3]
+                        + (data[offset + 2] << 8)
+                        + (data[offset + 1] << 16)
+                        + (data[offset + 0] << 24));
+                    UInt128 byte1 = (uint)(
+                          data[offset + 7]
+                        + (data[offset + 6] << 8)
+                        + (data[offset + 5] << 16)
+                        + (data[offset + 4] << 24));
+                    UInt128 byte2 = (uint)(
+                          data[offset + 11]
+                        + (data[offset + 10] << 8)
+                        + (data[offset + 9] << 16)
+                        + (data[offset + 8] << 24));
+                    UInt128 byte3 = (uint)(
+                          data[offset + 15]
+                        + (data[offset + 14] << 8)
+                        + (data[offset + 13] << 16)
+                        + (data[offset + 12] << 24));
+                    offset += 16;
+
+                    local = _table[15, (byte)(byte0 >> 24)]
+                          ^ _table[14, (byte)(byte0 >> 16)]
+                          ^ _table[13, (byte)(byte0 >> 8)]
+                          ^ _table[12, (byte)byte0]
+                          ^ _table[11, (byte)(byte1 >> 24)]
+                          ^ _table[10, (byte)(byte1 >> 16)]
+                          ^ _table[9, (byte)(byte1 >> 8)]
+                          ^ _table[8, (byte)byte1]
+                          ^ _table[7, (byte)(byte2 >> 24)]
+                          ^ _table[6, (byte)(byte2 >> 16)]
+                          ^ _table[5, (byte)(byte2 >> 8)]
+                          ^ _table[4, (byte)byte2]
+                          ^ _table[3, (byte)(byte3 >> 24)]
+                          ^ _table[2, (byte)(byte3 >> 16)]
+                          ^ _table[1, (byte)(byte3 >> 8)]
+                          ^ _table[0, (byte)byte3]
+                          ^ (local << 64);
+                }
+            }
+
+            // Process unaligned data
+            while (length-- != 0)
+            {
+                PerformChecksumStep(ref local, data, offset++);
+            }
+
+            // Assign the new hash value
+            hash = local;
+        }
+#else
         /// <summary>
         /// Optimized transformation for 32-bit CRC with no reflection
         /// </summary>
         /// <remarks>Reads 8 bytes at a time</remarks>
-#if NET7_0_OR_GREATER
-        private void TransformBlockFast8NoReflect(ref UInt128 hash, byte[] data, int offset, int length)
-#else
         private void TransformBlockFast8NoReflect(ref ulong hash, byte[] data, int offset, int length)
-#endif
         {
             // Process on a copy of the hash
-#if NET7_0_OR_GREATER
-            UInt128 local = hash;
-#else
             ulong local = hash;
-#endif
 
             // Process aligned data
             if (length > 8)
@@ -384,18 +508,6 @@ namespace SabreTools.Hashing.Checksum
 
                 while (offset < end)
                 {
-#if NET7_0_OR_GREATER
-                    UInt128 low = local ^ (uint)(
-                          data[offset + 3]
-                        + (data[offset + 2] << 8)
-                        + (data[offset + 1] << 16)
-                        + (data[offset + 0] << 24));
-                    UInt128 high = (uint)(
-                          data[offset + 7]
-                        + (data[offset + 6] << 8)
-                        + (data[offset + 5] << 16)
-                        + (data[offset + 4] << 24));
-#else
                     ulong low = local ^ (uint)(
                           data[offset + 3]
                         + (data[offset + 2] << 8)
@@ -406,17 +518,16 @@ namespace SabreTools.Hashing.Checksum
                         + (data[offset + 6] << 8)
                         + (data[offset + 5] << 16)
                         + (data[offset + 4] << 24));
-#endif
                     offset += 8;
 
-                    local = _table[4, (byte)low]
-                          ^ _table[5, (byte)(low >> 8)]
+                    local = _table[7, (byte)(low >> 24)]
                           ^ _table[6, (byte)(low >> 16)]
-                          ^ _table[7, (byte)(low >> 24)]
-                          ^ _table[0, (byte)high]
-                          ^ _table[1, (byte)(high >> 8)]
-                          ^ _table[2, (byte)(high >> 16)]
+                          ^ _table[5, (byte)(low >> 8)]
+                          ^ _table[4, (byte)low]
                           ^ _table[3, (byte)(high >> 24)]
+                          ^ _table[2, (byte)(high >> 16)]
+                          ^ _table[1, (byte)(high >> 8)]
+                          ^ _table[0, (byte)high]
                           ^ (local << 32);
                 }
             }
@@ -430,5 +541,6 @@ namespace SabreTools.Hashing.Checksum
             // Assign the new hash value
             hash = local;
         }
+#endif
     }
 }
