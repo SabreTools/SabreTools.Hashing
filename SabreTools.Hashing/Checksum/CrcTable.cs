@@ -69,7 +69,7 @@ namespace SabreTools.Hashing.Checksum
 
             // If the standard table is not already defined
             // TODO: Make it so this path is not needed at all OR is only used for precompile generation
-            if (_definition.StandardTable.Length == 0)
+            if (_definition.StandardTable.Length != tableLength)
                 _definition.StandardTable = GenerateStandardTable(def, tableLength);
 
             // Skip building the optimized table for bitwise processing
