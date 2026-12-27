@@ -75,16 +75,14 @@ namespace SabreTools.Hashing.Checksum
 #endif
 
         /// <summary>
-        /// The table is an optional value that denotes the full CRC table for
-        /// a given definition. If this is included, it will be used for the
-        /// standard table values. If it is excluded, then the table will be
-        /// generated on first creation.
+        /// The standard table is an optional value that provides a precomputed
+        /// set of CRC values. If this is included, it will be used instead of
+        /// being generated on first creation.
         /// </summary>
-        /// TODO: Make this a required property of all checksums
 #if NET7_0_OR_GREATER
-        public System.UInt128[]? Table { get; }
+        public System.UInt128[] StandardTable { get; internal set; } = [];
 #else
-        public ulong[]? Table { get; }
+        public ulong[] StandardTable { get; internal set; } = [];
 #endif
     }
 }

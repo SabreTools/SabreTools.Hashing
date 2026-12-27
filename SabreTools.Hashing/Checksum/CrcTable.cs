@@ -67,18 +67,17 @@ namespace SabreTools.Hashing.Checksum
             _table = new ulong[SliceCount, tableLength];
 #endif
 
-            // If the standard table is already properly defined
-            if (_definition.Table is not null && _definition.Table.Length == tableLength)
+            // If the standard table is not already defined
+            // TODO: Make it so this path is not needed at all OR is only used for precompile generation
+            if (_definition.StandardTable.Length == 0)
             {
-                for (int i = 0; i < _definition.Table.Length; i++)
-                {
-                    _table[0, i] = _definition.Table[i];
-                }
-            }
+                // Ensure the standard table is the correct size
+#if NET7_0_OR_GREATER
+                var standardTable = new UInt128[tableLength];
+#else
+                var standardTable = new ulong[tableLength];
+#endif
 
-            // Otherwise, build the standard table
-            else
-            {
                 for (uint i = 0; i < tableLength; i++)
                 {
                     // Get the starting value for this index
@@ -114,8 +113,11 @@ namespace SabreTools.Hashing.Checksum
 #endif
 
                     // Assign to the table
-                    _table[0, i] = point;
+                    standardTable[i] = point;
                 }
+
+                // Assign the standard table to the definition
+                _definition.StandardTable = standardTable;
             }
 
             // Skip building the optimized table for bitwise processing
@@ -129,14 +131,14 @@ namespace SabreTools.Hashing.Checksum
                 for (int j = 0; j < tableLength; j++)
                 {
 #if NET7_0_OR_GREATER
-                    UInt128 last = _table[i - 1, j];
+                    UInt128 last = i == 1 ? _definition.StandardTable[j] : _table[i - 1, j];
 #else
-                    ulong last = _table[i - 1, j];
+                    ulong last = i == 1 ? _definition.StandardTable[j] : _table[i - 1, j];
 #endif
                     if (_definition.ReflectIn)
-                        _table[i, j] = (last >> BitsPerStep) ^ _table[0, (byte)last];
+                        _table[i, j] = (last >> BitsPerStep) ^ _definition.StandardTable[(byte)last];
                     else
-                        _table[i, j] = (last << BitsPerStep) ^ _table[0, (byte)(last >> BitShift)];
+                        _table[i, j] = (last << BitsPerStep) ^ _definition.StandardTable[(byte)(last >> BitShift)];
                 }
             }
         }
@@ -198,9 +200,9 @@ namespace SabreTools.Hashing.Checksum
                 for (int b = 0; b < 8; b++)
                 {
                     if (_definition.ReflectIn)
-                        hash = (hash >> 1) ^ _table[0, (byte)(hash & 1) ^ ((byte)(data[offset] >> b) & 1)];
+                        hash = (hash >> 1) ^ _definition.StandardTable[(byte)(hash & 1) ^ ((byte)(data[offset] >> b) & 1)];
                     else
-                        hash = (hash << 1) ^ _table[0, (byte)((hash >> BitShift) & 1) ^ ((byte)(data[offset] >> (7 - b)) & 1)];
+                        hash = (hash << 1) ^ _definition.StandardTable[(byte)((hash >> BitShift) & 1) ^ ((byte)(data[offset] >> (7 - b)) & 1)];
                 }
             }
 
@@ -208,9 +210,9 @@ namespace SabreTools.Hashing.Checksum
             else
             {
                 if (_definition.ReflectIn)
-                    hash = (hash >> 8) ^ _table[0, (byte)hash ^ data[offset]];
+                    hash = (hash >> 8) ^ _definition.StandardTable[(byte)hash ^ data[offset]];
                 else
-                    hash = (hash << 8) ^ _table[0, ((byte)(hash >> BitShift)) ^ data[offset]];
+                    hash = (hash << 8) ^ _definition.StandardTable[((byte)(hash >> BitShift)) ^ data[offset]];
             }
         }
 
@@ -301,7 +303,7 @@ namespace SabreTools.Hashing.Checksum
                     local = _table[3, (byte)low]
                           ^ _table[2, (byte)(low >> 8)]
                           ^ _table[1, (byte)(low >> 16)]
-                          ^ _table[0, (byte)(low >> 24)]
+                          ^ _definition.StandardTable[(byte)(low >> 24)]
                           ^ (local >> 32);
                 }
             }
@@ -371,7 +373,7 @@ namespace SabreTools.Hashing.Checksum
                           ^ _table[3, (byte)byte3]
                           ^ _table[2, (byte)(byte3 >> 8)]
                           ^ _table[1, (byte)(byte3 >> 16)]
-                          ^ _table[0, (byte)(byte3 >> 24)]
+                          ^ _definition.StandardTable[(byte)(byte3 >> 24)]
                           ^ (local >> 64);
                 }
             }
@@ -422,7 +424,7 @@ namespace SabreTools.Hashing.Checksum
                           ^ _table[3, (byte)high]
                           ^ _table[2, (byte)(high >> 8)]
                           ^ _table[1, (byte)(high >> 16)]
-                          ^ _table[0, (byte)(high >> 24)]
+                          ^ _definition.StandardTable[(byte)(high >> 24)]
                           ^ (local >> 32);
                 }
             }
@@ -493,7 +495,7 @@ namespace SabreTools.Hashing.Checksum
                           ^ _table[3, (byte)(byte3 >> 24)]
                           ^ _table[2, (byte)(byte3 >> 16)]
                           ^ _table[1, (byte)(byte3 >> 8)]
-                          ^ _table[0, (byte)byte3]
+                          ^ _definition.StandardTable[(byte)byte3]
                           ^ (local << 64);
                 }
             }
@@ -544,7 +546,7 @@ namespace SabreTools.Hashing.Checksum
                           ^ _table[3, (byte)(high >> 24)]
                           ^ _table[2, (byte)(high >> 16)]
                           ^ _table[1, (byte)(high >> 8)]
-                          ^ _table[0, (byte)high]
+                          ^ _definition.StandardTable[(byte)high]
                           ^ (local << 32);
                 }
             }
