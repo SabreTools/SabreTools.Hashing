@@ -56,49 +56,66 @@ namespace SabreTools.Hashing.Checksum
         {
             // Initialize the internal
             _definition = def;
+
+            // Calculate the table length once
+            int tableLength = 1 << BitsPerStep;
+
+            // Create the standard and optimized table
 #if NET7_0_OR_GREATER
-            _table = new UInt128[SliceCount, 1 << BitsPerStep];
+            _table = new UInt128[SliceCount, tableLength];
 #else
-            _table = new ulong[SliceCount, 1 << BitsPerStep];
+            _table = new ulong[SliceCount, tableLength];
 #endif
 
-            // Build the standard table
-            for (uint i = 0; i < (1 << BitsPerStep); i++)
+            // If the standard table is already properly defined
+            if (_definition.Table is not null && _definition.Table.Length == tableLength)
             {
-                // Get the starting value for this index
-#if NET7_0_OR_GREATER
-                UInt128 point = i;
-#else
-                ulong point = i;
-#endif
-                if (!Bitwise && def.ReflectIn)
-                    point = ReverseBits(point, BitsPerStep);
-
-                // Shift to account for storage
-                point <<= _definition.Width - BitsPerStep;
-
-                // Accumulate the value
-                for (int j = 0; j < BitsPerStep; j++)
+                for (int i = 0; i < _definition.Table.Length; i++)
                 {
-                    if ((point & BitMask) > 0UL)
-                        point = (point << 1) ^ def.Poly;
-                    else
-                        point <<= 1;
+                    _table[0, i] = _definition.Table[i];
                 }
+            }
 
-                // Reflect if necessary
-                if (def.ReflectIn)
-                    point = ReverseBits(point, def.Width);
-
-                // Shift back to account for storage
+            // Otherwise, build the standard table
+            else
+            {
+                for (uint i = 0; i < tableLength; i++)
+                {
+                    // Get the starting value for this index
 #if NET7_0_OR_GREATER
-                point &= UInt128.MaxValue >> (128 - def.Width);
+                    UInt128 point = i;
 #else
-                point &= ulong.MaxValue >> (64 - def.Width);
+                    ulong point = i;
+#endif
+                    if (!Bitwise && def.ReflectIn)
+                        point = ReverseBits(point, BitsPerStep);
+
+                    // Shift to account for storage
+                    point <<= _definition.Width - BitsPerStep;
+
+                    // Accumulate the value
+                    for (int j = 0; j < BitsPerStep; j++)
+                    {
+                        if ((point & BitMask) > 0UL)
+                            point = (point << 1) ^ def.Poly;
+                        else
+                            point <<= 1;
+                    }
+
+                    // Reflect if necessary
+                    if (def.ReflectIn)
+                        point = ReverseBits(point, def.Width);
+
+                    // Shift back to account for storage
+#if NET7_0_OR_GREATER
+                    point &= UInt128.MaxValue >> (128 - def.Width);
+#else
+                    point &= ulong.MaxValue >> (64 - def.Width);
 #endif
 
-                // Assign to the table
-                _table[0, i] = point;
+                    // Assign to the table
+                    _table[0, i] = point;
+                }
             }
 
             // Skip building the optimized table for bitwise processing
@@ -109,7 +126,7 @@ namespace SabreTools.Hashing.Checksum
             for (int i = 1; i < SliceCount; i++)
             {
                 // Build each slice from the previous
-                for (int j = 0; j < 1 << BitsPerStep; j++)
+                for (int j = 0; j < tableLength; j++)
                 {
 #if NET7_0_OR_GREATER
                     UInt128 last = _table[i - 1, j];
