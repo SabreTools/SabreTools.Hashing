@@ -24,7 +24,7 @@ namespace SabreTools.Hashing.Checksum
         /// Bit mask based on the CRC width
         /// </summary>
 #if NET7_0_OR_GREATER
-        private UInt128 BitMask => UInt128.Parse("1") << (_definition.Width - 1);
+        private UInt128 BitMask => UInt128.One << (_definition.Width - 1);
 #else
         private ulong BitMask => 1UL << (_definition.Width - 1);
 #endif
