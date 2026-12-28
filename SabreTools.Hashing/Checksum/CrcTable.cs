@@ -68,8 +68,7 @@ namespace SabreTools.Hashing.Checksum
             _table = new ulong[SliceCount, tableLength];
 #endif
 
-            // If the standard table is not already defined
-            // TODO: Make it so this path is not needed at all OR is only used for precompile generation
+            // If the standard table is not already defined (currently only CRC-82/DARC)
             if (_definition.StandardTable.Length != tableLength)
                 _definition.StandardTable = GenerateStandardTable(def, tableLength);
 
